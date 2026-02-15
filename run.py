@@ -6,7 +6,7 @@ from aiogram import Bot, Dispatcher, types, F
 from aiogram.filters import CommandStart
 from aiogram.types import FSInputFile
 from dotenv import load_dotenv
-import yt_dlp
+import tiktokdata
 
 load_dotenv()
 
@@ -34,31 +34,28 @@ async def download_tiktok_video(message: types.Message):
     url = message.text.strip()
     status_msg = await message.reply("⏳ Starting download...")
 
-    ydl_opts = {
-        'format': 'best',
-        'outtmpl': f'{DOWNLOAD_DIR}/%(id)s.%(ext)s',
-        'quiet': True,
-        'noplaylist': True,
-        # 'max_filesize': 50 * 1024 * 1024
-    }
-
     try:
         loop = asyncio.get_event_loop()
         
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = await loop.run_in_executor(None, lambda: ydl.extract_info(url, download=True))
-            filename = ydl.prepare_filename(info)
+        video_info = await loop.run_in_executor(
+            None, 
+            lambda: tiktokdata.download_video(url, DOWNLOAD_DIR)
+        )
+        
+        filename = video_info['filename']
+        title = video_info['title']
+        uploader = video_info['uploader']
 
         if os.path.getsize(filename) > 50 * 1024 * 1024:
-            await status_msg.edit_text("❌ Відео занадто велике для відправки через Telegram API (ліміт 50MB).")
+            await status_msg.edit_text("❌ Video is too large to send via Telegram API (limit 50MB).")
             os.remove(filename)
             return
 
-        await status_msg.edit_text("📤 Відправляю відео...")
+        await status_msg.edit_text("📤 Sending video...")
         video_file = FSInputFile(filename)
         await message.answer_video(
             video_file,
-            caption=f"🎥 {info.get('title', 'TikTok Video')}\n👤 {info.get('uploader', 'Unknown')}"
+            caption=f"🎥 {title}\n👤 {uploader}"
         )
 
         os.remove(filename)

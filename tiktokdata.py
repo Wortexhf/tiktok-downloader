@@ -1,9 +1,24 @@
-import re
-import requests
+import yt_dlp
+import os
 
+def download_video(url: str, download_dir: str) -> dict:
+    """
+    Завантажує відео з TikTok за допомогою yt-dlp.
+    Повертає словник з шляхом до файлу та метаданими.
+    """
+    ydl_opts = {
+        'format': 'best',
+        'outtmpl': f'{download_dir}/%(id)s.%(ext)s',
+        'quiet': True,
+        'noplaylist': True,
+    }
 
-def get_tiktok_id(url):
-    if "vm.tiktok.com" in url or "vt.tiktok.com" in url:
-        response = requests.head(url, allow_redirects=True)
-        url = response.url
+    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+        info = ydl.extract_info(url, download=True)
+        filename = ydl.prepare_filename(info)
 
+    return {
+        'filename': filename,
+        'title': info.get('title', 'TikTok Video'),
+        'uploader': info.get('uploader', 'Unknown')
+    }
